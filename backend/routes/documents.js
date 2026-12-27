@@ -68,6 +68,7 @@ router.get('/meta/config', (_req, res) => {
 
 // Tất cả route phía dưới yêu cầu xác thực người dùng & kiểm tra quyền truy cập tài liệu
 router.use(authenticate);
+router.use('/quizzes', require('./quizzes'));
 
 /**
  * GET /api/documents

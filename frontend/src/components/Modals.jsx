@@ -200,9 +200,9 @@ export function SettingsModal({ open, onClose, config }) {
   return (
     <ModalShell title="Cấu hình hệ thống" onClose={onClose}>
       <div className="settings-row">
-        <span>Trạng thái Gemini AI</span>
+        <span>API key Gemini</span>
         <strong className={config.geminiConfigured ? 'badge-ok' : 'badge-warn'}>
-          {config.geminiConfigured ? 'Sẵn sàng' : 'Chưa cấu hình API key'}
+          {config.geminiConfigured ? 'Đã cấu hình' : 'Chưa cấu hình'}
         </strong>
       </div>
       <div className="settings-row">

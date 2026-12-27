@@ -39,6 +39,8 @@ import {
   getUserInitials,
 } from '../utils/format'
 
+import Quiz from './Quiz'
+
 function getSourceTileClass(fileType) {
   if (fileType === 'pdf') return 'tile-rose'
   if (fileType === 'docx') return 'tile-blue'
@@ -680,6 +682,7 @@ export default function WorkspaceView({
           <div className="tools-body">
             {/* 2x3 Colored Tool Grid (matching Image 2!) */}
             <div className="tools-grid">
+              <Quiz key={activeUserId + '-' + document?.id} id={document?.id} activeUserId={activeUserId} documents={allDocuments} workspace />
               <button
                 type="button"
                 className="tool-tile tile-purple"

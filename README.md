@@ -31,3 +31,4 @@ npm run dev
 
 ## Module đã hoàn thành
 - **Thành viên 2 – Module quản lý và tóm tắt tài liệu**: xem chi tiết phân tích, sơ đồ quy trình và API trong [docs/bao-cao-thanh-vien-2.md](docs/bao-cao-thanh-vien-2.md).
+- **Thành viên 3 – Trắc nghiệm từ tài liệu** xem [quy trình, API và kiểm thử](docs/bao-cao-thanh-vien-3.md). Backend tự tạo bảng `document_quizzes` khi khởi động.

@@ -42,6 +42,8 @@ function getDocTileStyle(fileType) {
   return 'tile-amber'
 }
 
+import Quiz from './Quiz'
+
 export default function HomeView({
   config,
   activeUserId,
@@ -149,6 +151,7 @@ export default function HomeView({
         </div>
 
         <div className="nav-right">
+          <Quiz key={activeUserId} activeUserId={activeUserId} documents={documents} />
           <div className="nav-search">
             <Search size={15} />
             <input
@@ -184,7 +187,7 @@ export default function HomeView({
             type="button"
             className="nav-icon-btn"
             onClick={onOpenSettings}
-            title={config.geminiConfigured ? 'Cài đặt · Gemini AI sẵn sàng' : 'Cài đặt · Chưa có GEMINI_API_KEY'}
+            title={config.geminiConfigured ? 'Cài đặt · Đã cấu hình API key Gemini' : 'Cài đặt · Chưa có GEMINI_API_KEY'}
           >
             <Settings size={18} />
             <span className={`status-dot ${config.geminiConfigured ? 'status-dot-ok' : 'status-dot-warn'}`} />

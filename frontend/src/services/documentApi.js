@@ -176,3 +176,11 @@ export async function deleteHistoryLogApi({ activeUserId, id, logId }) {
   })
   return parseResponse(res)
 }
+
+export async function quizApi(activeUserId, suffix = '', body, method = body ? 'POST' : 'GET') {
+  return parseResponse(await fetch(`${API_BASE}/quizzes${suffix}`, {
+    method,
+    headers: { ...await buildAuthHeaders(activeUserId), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }))
+}

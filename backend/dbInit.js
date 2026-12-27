@@ -76,6 +76,22 @@ async function initDatabase() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS document_quizzes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      document_id INT NULL,
+      topic VARCHAR(200),
+      difficulty VARCHAR(20) NOT NULL,
+      submitted_at DATETIME NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      questions JSON NOT NULL,
+      answers JSON NULL,
+      score INT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
   // Seed 2 tài khoản demo để kiểm thử phân quyền truy cập tài liệu (chỉ khi bật DEMO_AUTH)
   if (DEMO_AUTH_ENABLED) {
     for (const demo of DEMO_USERS) {

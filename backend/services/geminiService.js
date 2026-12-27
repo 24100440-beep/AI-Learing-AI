@@ -29,6 +29,18 @@ function normalizeGeminiError(err) {
   const status = err?.status || err?.code;
   const message = String(err?.message || '');
 
+  if (status === 403 && /FREE_TIER_VERIFICATION_REQUIRED/i.test(message)) {
+    return Object.assign(
+      new Error('Google yêu cầu xác minh dự án. Mở mục Projects trong Google AI Studio và chọn Verify project để dùng gói miễn phí.'),
+      { statusCode: 503 }
+    );
+  }
+  if (status === 403 && /free tier is not available for this project/i.test(message)) {
+    return Object.assign(
+      new Error('Google không cấp gói Gemini miễn phí cho dự án này. Hãy chọn API key của dự án khác có Free Tier trong Google AI Studio.'),
+      { statusCode: 503 }
+    );
+  }
   if (status === 401 || status === 403 || /API_KEY_INVALID|permission/i.test(message)) {
     return Object.assign(
       new Error('GEMINI_API_KEY không hợp lệ hoặc không có quyền truy cập Gemini API.'),
@@ -54,7 +66,7 @@ function normalizeGeminiError(err) {
   );
 }
 
-async function callGemini({ systemInstruction, prompt, temperature = 0.3 }) {
+async function callGemini({ systemInstruction, prompt, temperature = 0.3, json = false }) {
   const ai = getGeminiClient();
   try {
     const response = await ai.models.generateContent({
@@ -63,6 +75,7 @@ async function callGemini({ systemInstruction, prompt, temperature = 0.3 }) {
       config: {
         systemInstruction,
         temperature,
+        ...(json ? { responseMimeType: 'application/json' } : {}),
       },
     });
 
@@ -223,6 +236,7 @@ Câu hỏi của sinh viên: ${maskedQuestion.sanitizedText}`;
 }
 
 module.exports = {
+  callGemini,
   isGeminiConfigured,
   summarizeDocument,
   explainConcept,
