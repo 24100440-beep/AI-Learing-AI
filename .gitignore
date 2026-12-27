@@ -7,6 +7,10 @@ dist/
 build/
 npm-debug.log*
 
+# Uploaded documents (runtime data)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
 # Logs
 *.log
 
