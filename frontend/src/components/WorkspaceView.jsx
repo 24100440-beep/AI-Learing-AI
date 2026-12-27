@@ -176,7 +176,7 @@ export default function WorkspaceView({
   const starterPrompts = [
     'Ý chính của tài liệu là gì?',
     'Các khái niệm quan trọng cần nhớ?',
-    'Tạo 3 câu hỏi ôn tập nhanh',
+    'Liệt kê các kết luận đáng chú ý nhất',
   ]
 
   const isBusy = Boolean(busyAction)
@@ -407,7 +407,7 @@ export default function WorkspaceView({
                 onClick={() => onCenterModeChange('chat')}
               >
                 <MessageSquare size={14} />
-                <span>Trò chuyện</span>
+                <span>Hỏi đáp tài liệu</span>
               </button>
               <button
                 type="button"
@@ -568,7 +568,7 @@ export default function WorkspaceView({
                   <div className="msg-loading">
                     <Loader2 size={16} className="spin text-lavender" />
                     <span>
-                      {busyAction === 'qa' || busyAction === 'quiz'
+                      {busyAction === 'qa' || busyAction === 'concepts'
                         ? 'AI đang tìm đoạn liên quan & trả lời...'
                         : 'Gemini AI đang phân tích & tóm tắt tài liệu...'}
                     </span>
@@ -740,15 +740,15 @@ export default function WorkspaceView({
                 className="tool-tile tile-sage"
                 onClick={() =>
                   runQa(
-                    'Dựa vào tài liệu này, hãy tạo 5 câu hỏi ôn tập kèm đáp án ngắn gọn.',
-                    'quiz'
+                    'Dựa vào tài liệu này, hãy liệt kê và giải thích ngắn gọn các khái niệm/thuật ngữ quan trọng nhất.',
+                    'concepts'
                   )
                 }
                 disabled={!document || isBusy}
               >
                 <Map size={18} />
                 <ArrowUpRight size={14} className="tool-tile-arrow" />
-                <span className="tool-tile-label">Ôn tập AI</span>
+                <span className="tool-tile-label">Khái niệm chính</span>
               </button>
             </div>
 
