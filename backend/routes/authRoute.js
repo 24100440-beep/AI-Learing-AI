@@ -28,6 +28,7 @@ router.post("/register", registerLimiter, registerController.register)
 
 // Đăng nhập
 router.post('/login', loginLimiter, loginController.login);
+router.post('/logout', authenticateJwt, loginController.logout);
 
 // Lấy thông tin người dùng hiện tại
 router.get('/me', authenticateJwt, (req, res) => {

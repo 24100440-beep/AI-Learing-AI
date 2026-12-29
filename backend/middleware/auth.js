@@ -28,11 +28,17 @@ async function authenticateJwt(req, res, next) {
   }
 
   // Express 5 chuyển lỗi truy vấn đến middleware xử lý lỗi của ứng dụng.
-  const user = await findUserById(userId);
+  // JWT cũ chưa có tokenVersion chỉ được chấp nhận trước lần đăng xuất đầu tiên.
+  const version = decoded.tokenVersion ?? 0;
+  if (!Number.isSafeInteger(version) || version < 0) {
+    return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ.' });
+  }
+  const user = await findUserById(userId, version);
   if (!user) {
-    return res.status(401).json({ error: 'Tài khoản không tồn tại.' });
+    return res.status(401).json({ error: 'Phiên đăng nhập đã kết thúc.' });
   }
 
+  req.tokenVersion = version;
   req.user = user;
   req.authMode = 'jwt';
   return next();

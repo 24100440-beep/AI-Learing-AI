@@ -19,7 +19,8 @@ async function login(email, password) {
 
     const token = jwt.sign(
         {
-            userId: user.id
+            userId: user.id,
+            tokenVersion: user.token_version ?? 0
         },
         process.env.JWT_SECRET,
         {
@@ -40,4 +41,5 @@ async function login(email, password) {
 
 module.exports = {
     login,
+    logout: loginModel.endSessions,
 }

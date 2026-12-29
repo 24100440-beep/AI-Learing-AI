@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const db = require('../db');
+const notebooks = require('../models/notebookModel');
 const { authenticate, loadOwnedDocument } = require('../middleware/auth');
 const {
   uploadSingleDocument,
@@ -102,7 +103,7 @@ router.get('/', async (req, res, next) => {
     const orderBy = orderByMap[sortKey] || orderByMap.newest;
 
     const [rows] = await db.query(
-      `SELECT id, title, original_name, file_type, mime_type, file_size,
+      `SELECT id, notebook_id, title, original_name, file_type, mime_type, file_size,
               char_count, word_count, page_count,
               summary_level, summary_updated_at,
               (summary_text IS NOT NULL AND CHAR_LENGTH(summary_text) > 0) AS has_summary,
@@ -154,6 +155,13 @@ router.post('/upload', handleUploadMiddleware, async (req, res, next) => {
   }
 
   try {
+    const notebookId = req.body.notebookId === undefined ? null : Number(req.body.notebookId);
+    if (notebookId !== null) {
+      if (!Number.isSafeInteger(notebookId) || notebookId <= 0) {
+        throw Object.assign(new Error('Mã sổ không hợp lệ.'), { statusCode: 400 });
+      }
+      await notebooks.requireOwner(notebookId, req.user.id);
+    }
     const fileType = uploadedFile.detectedFileType;
     const originalName = uploadedFile.decodedOriginalName || path.basename(uploadedFile.originalname);
 
@@ -171,8 +179,8 @@ router.post('/upload', handleUploadMiddleware, async (req, res, next) => {
     const [result] = await db.query(
       `INSERT INTO documents
         (user_id, title, original_name, stored_name, file_path, file_type, mime_type, file_size,
-         extracted_text, char_count, word_count, page_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         extracted_text, char_count, word_count, page_count, notebook_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
         title,
@@ -186,6 +194,7 @@ router.post('/upload', handleUploadMiddleware, async (req, res, next) => {
         extracted.charCount,
         extracted.wordCount,
         extracted.pageCount,
+        notebookId,
       ]
     );
 
@@ -193,6 +202,7 @@ router.post('/upload', handleUploadMiddleware, async (req, res, next) => {
       message: 'Tải lên và trích xuất nội dung tài liệu thành công!',
       document: {
         id: result.insertId,
+        notebook_id: notebookId,
         user_id: req.user.id,
         title,
         original_name: originalName,
