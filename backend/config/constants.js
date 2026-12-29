@@ -39,8 +39,8 @@ module.exports = {
   // Model Gemini mặc định (có thể đổi trong file .env qua biến GEMINI_MODEL)
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
 
-  // Chế độ demo tạm thời khi Module Đăng nhập (Thành viên 1) chưa ghép vào
-  DEMO_AUTH_ENABLED: process.env.DEMO_AUTH !== 'false',
+  // Chỉ bật tài khoản thử cho API tài liệu khi cấu hình DEMO_AUTH=true.
+  DEMO_AUTH_ENABLED: process.env.DEMO_AUTH === 'true',
   DEMO_USERS: [
     { id: 1, fullName: 'Nguyễn Minh An (Demo A)', email: 'an.demo@student.edu.vn', role: 'student' },
     { id: 2, fullName: 'Trần Bảo Châu (Demo B)', email: 'chau.demo@student.edu.vn', role: 'student' },
