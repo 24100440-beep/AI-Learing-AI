@@ -20,15 +20,27 @@ function getGeminiClient() {
     err.statusCode = 503;
     throw err;
   }
-  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY.trim() });
+  return new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY.trim(),
+    httpOptions: { timeout: 60_000 },
+  });
 }
 
 function normalizeGeminiError(err) {
-  if (err && err.statusCode) return err;
-
-  const status = err?.status || err?.code;
+  const status = Number(err?.status || err?.statusCode || err?.code);
+  const code = err?.cause?.code || err?.code;
   const message = String(err?.message || '');
 
+  if (status === 408 || status === 504 || ['AbortError', 'TimeoutError'].includes(err?.name) ||
+      ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code)) {
+    return Object.assign(new Error('Gemini phản hồi quá chậm. Hãy thử lại sau.'), { statusCode: 504 });
+  }
+  if (['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET'].includes(code)) {
+    return Object.assign(new Error('Kết nối tới Gemini bị ngắt. Hãy thử lại.'), { statusCode: 502 });
+  }
+  if ([500, 502, 503].includes(status)) {
+    return Object.assign(new Error('Dịch vụ Gemini tạm thời gặp sự cố. Hãy thử lại sau.'), { statusCode: 503 });
+  }
   if (status === 403 && /FREE_TIER_VERIFICATION_REQUIRED/i.test(message)) {
     return Object.assign(
       new Error('Google yêu cầu xác minh dự án. Mở mục Projects trong Google AI Studio và chọn Verify project để dùng gói miễn phí.'),
@@ -47,7 +59,7 @@ function normalizeGeminiError(err) {
       { statusCode: 502 }
     );
   }
-  if (status === 429 || /quota|RESOURCE_EXHAUSTED|rate/i.test(message)) {
+  if (status === 429 || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(message)) {
     return Object.assign(
       new Error('Đã vượt quá giới hạn lượt gọi Gemini API (rate limit). Vui lòng thử lại sau ít phút.'),
       { statusCode: 429 }
@@ -68,6 +80,7 @@ function normalizeGeminiError(err) {
 
 async function callGemini({ systemInstruction, prompt, temperature = 0.3, json = false }) {
   const ai = getGeminiClient();
+  let text;
   try {
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
@@ -78,17 +91,20 @@ async function callGemini({ systemInstruction, prompt, temperature = 0.3, json =
         ...(json ? { responseMimeType: 'application/json' } : {}),
       },
     });
-
-    const text = (response && response.text ? response.text : '').trim();
-    if (!text) {
-      throw Object.assign(new Error('Gemini AI không trả về nội dung. Vui lòng thử lại.'), {
-        statusCode: 502,
-      });
-    }
-    return text;
+    text = response?.text?.trim();
   } catch (err) {
-    throw normalizeGeminiError(err);
+    const error = normalizeGeminiError(err);
+    // Chỉ ghi mã chẩn đoán, không ghi nội dung phản hồi, URL hoặc khóa API.
+    error.geminiCode = [err?.status, err?.statusCode, err?.cause?.code, err?.code, err?.name]
+      .find(code => /^(?:[45]\d\d|E[A-Z_]{2,30}|UND_ERR_[A-Z_]+|AbortError|TimeoutError)$/.test(code)) || 'UNKNOWN';
+    throw error;
   }
+  if (!text) {
+    throw Object.assign(new Error('Gemini AI không trả về nội dung. Vui lòng thử lại.'), {
+      statusCode: 502,
+    });
+  }
+  return text;
 }
 
 const SUMMARY_INSTRUCTIONS = {

@@ -28,7 +28,10 @@ async function parseResponse(response) {
   const payload = isJson ? await response.json() : null
 
   if (!response.ok) {
-    const error = new Error(payload?.error || `Yêu cầu thất bại (${response.status})`)
+    const fallback = response.status === 502 && !isJson
+      ? 'Không nhận được phản hồi từ máy chủ ứng dụng (502). Hãy kiểm tra backend rồi thử lại.'
+      : `Yêu cầu thất bại (${response.status})`
+    const error = new Error(payload?.error || fallback)
     error.status = response.status
     error.payload = payload
     throw error

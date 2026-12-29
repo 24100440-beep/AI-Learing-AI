@@ -1,4 +1,6 @@
-require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
+const fs = require('node:fs');
+const path = require('node:path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const db = require('./db');
@@ -44,7 +46,7 @@ app.use('/api', (_req, res) => {
 app.use((err, _req, res, _next) => {
   const statusCode = Number(err.statusCode) || 500;
   if (statusCode >= 500) {
-    console.error('[Server Error]', err.message);
+    console.error(err.geminiCode ? '[Gemini ' + err.geminiCode + ']' : '[Server Error]', err.message);
   }
   res.status(statusCode).json({
     error: statusCode === 500 ? 'Đã xảy ra lỗi hệ thống.' : err.message,
@@ -67,6 +69,21 @@ async function startServer() {
 }
 
 if (require.main === module) {
+  // Ghi vị trí lỗi mà không giữ tiến trình bị lỗi tiếp tục chạy.
+  process.on('uncaughtExceptionMonitor', (err, origin) => {
+    try {
+      const frames = String(err?.stack || '').split('\n')
+        .filter(line => /^\s+at /.test(line))
+        .map(line => line.match(/([\w.-]+\.[cm]?js:\d+:\d+)\)?$/)?.[1])
+        .filter(Boolean).slice(0, 6);
+      const type = /^(Type|Range|Reference|Syntax|Aggregate)?Error$/.test(err?.name) ? err.name : 'Error';
+      const entry = { time: new Date().toISOString(), origin, pid: process.pid, type, frames };
+      fs.appendFileSync(path.join(__dirname, 'crash.log'), JSON.stringify(entry) + '\n');
+    } catch {
+      console.error('[Backend] Không thể ghi crash.log');
+    }
+  });
+
   if (!DEMO_AUTH_ENABLED && !process.env.JWT_SECRET?.trim()) {
     throw new Error('Cần cấu hình JWT_SECRET trong .env trước khi khởi động backend.');
   }

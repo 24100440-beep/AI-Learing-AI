@@ -6,7 +6,7 @@
     "scripts": {
         "test": "node --test",
         "db:init": "node dbInit.js",
-        "dev": "nodemon index.js"
+        "dev": "node dev.js"
     },
     "keywords": [],
     "author": "",

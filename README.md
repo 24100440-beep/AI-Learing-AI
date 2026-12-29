@@ -42,6 +42,8 @@ npm install
 npm run dev
 ```
 
+Khi backend dừng bất ngờ, `npm run dev` thử khởi động lại sau 2 giây. Nếu backend tiếp tục dừng trong vòng 60 giây, hãy kiểm tra terminal backend rồi sửa mã nguồn hoặc nhập `rs`. Lỗi JavaScript chưa được xử lý được ghi vào `backend/crash.log` với thời điểm, loại lỗi và vị trí trong mã nguồn. Sau khi kết nối lại, hãy xem kho đề trước khi tạo lại để tránh trùng bài.
+
 ### Frontend
 ```bash
 cd frontend
