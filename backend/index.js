@@ -3,7 +3,9 @@ const express = require('express');
 const cors = require('cors');
 const db = require('./db');
 const { initDatabase } = require('./dbInit');
+const { DEMO_AUTH_ENABLED } = require('./config/constants');
 const documentsRouter = require('./routes/documents');
+const authRouter = require('./routes/authRoute');
 
 const app = express();
 
@@ -18,16 +20,18 @@ app.get('/', (_req, res) => {
   });
 });
 
-// Route kiểm tra kết nối MySQL Aiven
+// Route kiểm tra kết nối TiDB hoặc MySQL
 app.get('/api/test-db', async (_req, res) => {
   try {
     const [rows] = await db.query('SELECT 1 + 1 AS result');
     res.json({ message: 'Kết nối MySQL thành công!', data: rows });
   } catch (err) {
-    res.status(500).json({ error: 'Lỗi kết nối MySQL', detail: err.message });
+    console.error('[MySQL]', err.code);
+    res.status(500).json({ error: 'Lỗi kết nối MySQL' });
   }
 });
 
+app.use('/api/auth', authRouter);
 // Module 2: API quản lý tài liệu & tích hợp Gemini AI
 app.use('/api/documents', documentsRouter);
 
@@ -43,7 +47,7 @@ app.use((err, _req, res, _next) => {
     console.error('[Server Error]', err.message);
   }
   res.status(statusCode).json({
-    error: statusCode >= 500 ? err.message || 'Đã xảy ra lỗi hệ thống.' : err.message,
+    error: statusCode === 500 ? 'Đã xảy ra lỗi hệ thống.' : err.message,
   });
 });
 
@@ -52,9 +56,9 @@ const PORT = Number(process.env.PORT) || 5000;
 async function startServer() {
   try {
     await initDatabase();
-    console.log('Đã khởi tạo / kiểm tra các bảng MySQL thành công.');
+    console.log('Đã khởi tạo các bảng StudyMate.');
   } catch (err) {
-    console.warn('Cảnh báo: Chưa thể tự khởi tạo bảng MySQL khi startup:', err.message);
+    console.warn('Chưa thể khởi tạo bảng StudyMate khi khởi động.', err.code || err.message);
   }
 
   app.listen(PORT, () => {
@@ -62,4 +66,11 @@ async function startServer() {
   });
 }
 
-startServer();
+if (require.main === module) {
+  if (!DEMO_AUTH_ENABLED && !process.env.JWT_SECRET?.trim()) {
+    throw new Error('Cần cấu hình JWT_SECRET trong .env trước khi khởi động backend.');
+  }
+  startServer();
+}
+
+module.exports = app;

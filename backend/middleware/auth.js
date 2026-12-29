@@ -1,94 +1,69 @@
 const jwt = require('jsonwebtoken');
 const db = require('../db');
+const { findUserById, findDemoUser } = require('../models/loginModel');
 const { DEMO_AUTH_ENABLED, DEMO_USERS } = require('../config/constants');
 
-/**
- * Middleware xác thực người dùng cho Module Tài liệu.
- *
- * 1) Ưu tiên JWT chuẩn (`Authorization: Bearer <token>`) khi đã ghép Module Đăng nhập (Thành viên 1)
- *    và có biến môi trường `JWT_SECRET`.
- * 2) Khi chưa ghép Auth (môi trường phát triển / DEMO_AUTH !== 'false'), hỗ trợ header `x-user-id`
- *    khớp với tài khoản demo trong bảng `users` (mặc định user id = 1) để chạy độc lập và kiểm thử
- *    phân quyền truy cập (403 Forbidden giữa tài khoản A và tài khoản B).
- */
-async function authenticate(req, res, next) {
-  try {
-    const authHeader = req.headers.authorization || '';
-
-    // Nhánh 1: Xác thực bằng JWT (dành cho tích hợp thực tế với Thành viên 1)
-    if (authHeader.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
-      const jwtSecret = process.env.JWT_SECRET;
-
-      if (!jwtSecret) {
-        return res.status(500).json({
-          error: 'Máy chủ chưa cấu hình JWT_SECRET để xác thực token.',
-        });
-      }
-
-      try {
-        const decoded = jwt.verify(token, jwtSecret);
-        const userId = Number(decoded.userId || decoded.id || decoded.sub);
-        if (!Number.isInteger(userId) || userId <= 0) {
-          return res.status(401).json({ error: 'Token không chứa thông tin người dùng hợp lệ.' });
-        }
-
-        const [rows] = await db.query(
-          'SELECT id, full_name, email, role FROM users WHERE id = ? LIMIT 1',
-          [userId]
-        );
-        if (rows.length === 0) {
-          return res.status(401).json({ error: 'Tài khoản không tồn tại.' });
-        }
-
-        req.user = rows[0];
-        req.authMode = 'jwt';
-        return next();
-      } catch (_err) {
-        return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
-      }
-    }
-
-    // Nhánh 2: Chế độ demo khi chưa tích hợp đăng nhập
-    if (DEMO_AUTH_ENABLED) {
-      const rawUserId = req.headers['x-user-id'];
-      const demoUserId = rawUserId ? Number(rawUserId) : DEMO_USERS[0].id;
-
-      if (!Number.isInteger(demoUserId) || demoUserId <= 0) {
-        return res.status(401).json({ error: 'Mã người dùng demo (x-user-id) không hợp lệ.' });
-      }
-
-      const allowedDemoIds = DEMO_USERS.map((u) => u.id);
-      if (!allowedDemoIds.includes(demoUserId)) {
-        return res.status(401).json({ error: 'Tài khoản demo không được hỗ trợ.' });
-      }
-
-      const [rows] = await db.query(
-        'SELECT id, full_name, email, role FROM users WHERE id = ? LIMIT 1',
-        [demoUserId]
-      );
-
-      if (rows.length > 0) {
-        req.user = rows[0];
-      } else {
-        const fallback = DEMO_USERS.find((u) => u.id === demoUserId);
-        req.user = {
-          id: fallback.id,
-          full_name: fallback.fullName,
-          email: fallback.email,
-          role: fallback.role,
-        };
-      }
-      req.authMode = 'demo';
-      return next();
-    }
-
-    return res.status(401).json({
-      error: 'Bạn cần đăng nhập để truy cập tài liệu.',
-    });
-  } catch (err) {
-    return next(err);
+// /api/auth/me luôn yêu cầu JWT, kể cả khi API tài liệu đang ở chế độ demo.
+async function authenticateJwt(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Bạn cần đăng nhập để tiếp tục.' });
   }
+
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret?.trim()) {
+    return next(new Error('Máy chủ chưa cấu hình JWT_SECRET.'));
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(authHeader.slice(7).trim(), jwtSecret, { algorithms: ['HS256'] });
+  } catch {
+    return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
+  }
+
+  const userId = Number(decoded.userId || decoded.id || decoded.sub);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return res.status(401).json({ error: 'Token không chứa thông tin người dùng hợp lệ.' });
+  }
+
+  // Express 5 chuyển lỗi truy vấn đến middleware xử lý lỗi của ứng dụng.
+  const user = await findUserById(userId);
+  if (!user) {
+    return res.status(401).json({ error: 'Tài khoản không tồn tại.' });
+  }
+
+  req.user = user;
+  req.authMode = 'jwt';
+  return next();
+}
+
+async function authenticate(req, res, next) {
+  if (req.headers.authorization) {
+    return authenticateJwt(req, res, next);
+  }
+  if (!DEMO_AUTH_ENABLED) {
+    return res.status(401).json({ error: 'Bạn cần đăng nhập để truy cập tài liệu.' });
+  }
+
+  const rawUserId = req.headers['x-user-id'];
+  const demoUserId = rawUserId ? Number(rawUserId) : DEMO_USERS[0].id;
+  if (!Number.isInteger(demoUserId) || demoUserId <= 0) {
+    return res.status(401).json({ error: 'Mã người dùng demo (x-user-id) không hợp lệ.' });
+  }
+
+  const demo = DEMO_USERS.find((u) => u.id === demoUserId);
+  if (!demo) {
+    return res.status(401).json({ error: 'Tài khoản demo không được hỗ trợ.' });
+  }
+
+  const user = await findDemoUser(demo);
+  if (!user) {
+    return res.status(403).json({ error: 'Tài khoản demo không khả dụng.' });
+  }
+  req.user = user;
+  req.authMode = 'demo';
+  return next();
 }
 
 /**
@@ -130,5 +105,6 @@ async function loadOwnedDocument(documentId, userId, options = { includeText: tr
 
 module.exports = {
   authenticate,
+  authenticateJwt,
   loadOwnedDocument,
 };
