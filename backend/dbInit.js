@@ -17,7 +17,10 @@ function readSchema() {
 // CREATE TABLE IF NOT EXISTS không tự bổ sung cột cho ba bảng của bản cũ.
 async function upgradeLegacyTables(columns) {
   const additions = {
-    users: { is_active: 'BOOLEAN NOT NULL DEFAULT TRUE' },
+    users: {
+      is_active: 'BOOLEAN NOT NULL DEFAULT TRUE',
+      token_version: 'INT UNSIGNED NOT NULL DEFAULT 0',
+    },
     documents: { notebook_id: 'INT NULL', status: "VARCHAR(30) NOT NULL DEFAULT 'ready'" },
     document_ai_logs: {
       status: "VARCHAR(30) NOT NULL DEFAULT 'success'",

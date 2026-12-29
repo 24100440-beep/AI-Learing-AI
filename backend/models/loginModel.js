@@ -2,21 +2,28 @@ const db = require('../db');
 
 async function loginByEmail(email) {
     const [rows] = await db.query(
-        `SELECT id, full_name, email, password_hash, role
+        `SELECT id, full_name, email, password_hash, role, token_version
          FROM users
-         WHERE email = ?
+         WHERE email = ? AND is_active = 1
          LIMIT 1`, [email]
     );
     return rows[0] || null;
 }
 
-// Chỉ lấy thông tin công khai khi xác thực một phiên đăng nhập.
-async function findUserById(id) {
+async function findUserById(id, version) {
     const [rows] = await db.query(
-        'SELECT id, full_name, email, role FROM users WHERE id = ? LIMIT 1',
-        [id]
+        'SELECT id, full_name, email, role FROM users WHERE id = ? AND is_active = 1 AND token_version = ? LIMIT 1',
+        [id, version]
     );
     return rows[0] || null;
+}
+
+// Chỉ kết thúc phiên cùng phiên bản, kể cả khi hai tab đăng xuất đồng thời.
+async function endSessions(id, version) {
+    await db.query(
+        'UPDATE users SET token_version = token_version + 1 WHERE id = ? AND token_version = ?',
+        [id, version]
+    );
 }
 
 // ID 1 và 2 có thể đã thuộc về tài khoản thật trước khi bật chế độ demo.
@@ -32,6 +39,7 @@ async function findDemoUser({ id, email, role }) {
 
 module.exports = {
     loginByEmail,
+    endSessions,
     findUserById,
     findDemoUser,
 }

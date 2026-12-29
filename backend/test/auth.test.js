@@ -17,12 +17,18 @@ let origin;
 
 // Chạy cả Controller, Service và Model, chỉ thay thế truy vấn MySQL.
 const db = require('../db');
-db.query = async (sql, [value]) => {
+let version = 0;
+db.query = async (sql, [value, expectedVersion]) => {
   if (sql.includes('WHERE email = ?')) {
-    return [value === user.email ? [{ ...user, password_hash: hash }] : []];
+    return [value === user.email ? [{ ...user, password_hash: hash, token_version: version }] : []];
+  }
+  if (sql.startsWith('UPDATE users SET token_version')) {
+    assert.deepEqual([value, expectedVersion], [user.id, version]);
+    version++;
+    return [{ affectedRows: 1 }];
   }
   assert.match(sql, /FROM users WHERE id = \?/);
-  return [value === user.id ? [user] : []];
+  return [value === user.id && expectedVersion === version ? [user] : []];
 };
 const app = require('../index');
 
@@ -121,4 +127,40 @@ test('JWT hợp lệ nhưng truy vấn thất bại trả 500 và ẩn lỗi n�
   const response = await getMe(token);
   assert.equal(response.status, 500);
   assert.equal((await response.text()).includes(message), false);
+});
+
+test('Đăng xuất thu hồi JWT cũ ở cả /me và tài liệu, đăng nhập lại tạo phiên mới', async () => {
+  const logout = (token) => fetch(origin + '/api/auth/logout', {
+    method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {},
+  });
+  assert.equal((await logout()).status, 401);
+  const credentials = { email: user.email, password };
+  const { token } = await (await login(credentials)).json();
+  const legacy = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '1m' });
+  assert.equal((await getMe(legacy)).status, 200);
+  assert.equal((await logout(token)).status, 204);
+  assert.equal((await getMe(legacy)).status, 401);
+  assert.equal((await getMe(token)).status, 401);
+  const files = await fetch(origin + '/api/documents', { headers: { Authorization: 'Bearer ' + token } });
+  assert.equal(files.status, 401);
+  const next = await (await login(credentials)).json();
+  assert.equal((await logout(token)).status, 401);
+  assert.equal((await getMe(next.token)).status, 200);
+});
+
+test('Sổ và ghi chú luôn kiểm tra xác thực và quyền sở hữu', async (t) => {
+  const route = origin + '/api/notebooks/17/notes';
+  assert.equal((await fetch(route)).status, 401);
+  const { token } = await (await login({ email: user.email, password })).json();
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const query = t.mock.method(db, 'query', async (sql, values) => {
+    if (sql.includes('FROM users')) return [[user]];
+    assert.match(sql, /FROM notebooks WHERE id = \? AND owner_id = \? AND deleted_at IS NULL/);
+    assert.deepEqual(values, [17, user.id]);
+    return [[]];
+  });
+  assert.equal((await fetch(route, { headers })).status, 404);
+  const body = JSON.stringify({ title: 'Ghi chú', content: 'Nội dung', userId: 99 });
+  assert.equal((await fetch(route, { method: 'POST', headers, body })).status, 404);
+  assert.equal(query.mock.callCount(), 4);
 });

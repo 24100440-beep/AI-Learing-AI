@@ -40,6 +40,12 @@ async function login(req, res) {
     }
 }
 
+async function logout(req, res) {
+    await loginService.logout(req.user.id, req.tokenVersion);
+    res.status(204).end();
+}
+
 module.exports = {
-    login
+    login,
+    logout,
 }

@@ -34,6 +34,7 @@ app.get('/api/test-db', async (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/notebooks', require('./routes/notebooks'));
 // Module 2: API quản lý tài liệu & tích hợp Gemini AI
 app.use('/api/documents', documentsRouter);
 
